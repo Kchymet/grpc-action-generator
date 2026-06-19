@@ -494,10 +494,20 @@ func WithListener(l net.Listener) Option   // inject any net.Listener (e.g. bufc
 **2. Every component is fully tested in isolation.** Each package ships its own
 hermetic tests: `apperr` (code/detail mapping), `actionctx` (accessors),
 `grpcaction` (registry + `RegisterAll`), `interceptor` (validation/error/recovery
-via a unary chain, no network), the plugin (golden-file tests of generated
-output), and the generated dispatcher/builder (bind → dispatch → Unimplemented
-fallback). Actions themselves are plain `(ctx, req)→(resp, err)` funcs, unit-test
-with no harness at all.
+via a unary chain, no network), and the generated dispatcher/builder (bind →
+dispatch → Unimplemented fallback). Actions themselves are plain
+`(ctx, req)→(resp, err)` funcs, unit-test with no harness at all.
+
+The **generator** is covered by *compatibility tests*, not golden-file tests
+(`internal/gen/*_test.go`). They compile fixture protos fully in-process
+(`bufbuild/protocompile` — no `protoc`, no network), run the plugin, and assert
+behavioral/structural guarantees rather than diffing exact bytes: the output is
+valid Go, exposes the expected Action/builder/registry surface, skips streaming
+RPCs cleanly, emits the Unimplemented fallback, and — the load-bearing one —
+that adding an RPC or a service to a `.proto` is a **backward-compatible
+superset** of the previously generated API (no exported declaration is dropped
+or altered). Byte-exact goldens are deliberately avoided: they pin formatting,
+not the compatibility contract we actually care about.
 
 **3. Ship testing packages so *user apps* can test wiring & registration.** The
 toolkit provides reusable helpers — a `pkg/grpctest` package — so downstream
@@ -596,7 +606,9 @@ so the core module's dependents never see `go.uber.org/fx`.
    `Register`, `Bind`, `RegisterAll`, `Server`) + an fx example variant. Pure
    library, no codegen; layered late so the core ships and stays usable without
    it. (§4.6)
-10. **Docs + golden tests** — codegen golden-file tests, example, README.
+10. **Docs + compat tests** — generator compatibility tests (in-process
+    protocompile, backward-compat superset assertions; not golden files),
+    example, README.
 
 ## 8. Decisions (resolved)
 
